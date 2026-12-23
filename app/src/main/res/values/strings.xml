@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">ChimePay</string>
+    <string name="listener_service_label">ChimePay Payment Listener</string>
+    <string name="notification_channel_alerts">Payment Alerts</string>
+    <string name="notification_channel_alerts_desc">Instant confirmation banners for incoming UPI payments</string>
+    <string name="cd_soundbox_power">Toggle live payment listening</string>
+    <string name="cd_test_alert">Play test payment alert</string>
+    <string name="cd_replay_alert">Replay alert audio</string>
+    <string name="cd_delete_alert">Delete alert entry</string>
+    <string name="cd_clear_search">Clear search query</string>
+    <string name="cd_sound_studio_banner">Sound studio acoustic wave artwork</string>
+    <string name="cd_empty_alerts">Compact wireless payment soundbox speaker emitting gentle sound waves</string>
+    <string name="cd_play_chime">Preview chime sound</string>
+    <string name="cd_import_audio">Import custom audio file</string>
+    <string name="cd_remove_custom_audio">Remove custom audio file</string>
+    <string name="cd_add_rule">Add custom alert rule</string>
+    <string name="cd_delete_rule">Delete custom alert rule</string>
+    <string name="cd_edit_rule">Edit custom alert rule</string>
+</resources>
