@@ -270,6 +270,8 @@ class UpiParserAndRulesTest {
     @Test
     fun validatesUpdateCheckerSlugsUrlsAndSemver() {
         assertEquals(com.example.data.model.AppThemeMode.LIGHT, com.example.data.model.AppThemeMode.fromId("unknown"))
+        assertTrue(com.example.update.UpdateChecker.isValidRepoSlug(com.example.data.model.AlertSettings.DEFAULT_GITHUB_REPO))
+        assertTrue(com.example.update.UpdateChecker.isSafeReleaseUrl(com.example.data.model.AlertSettings.DEFAULT_GITHUB_REPO_URL))
         assertTrue(com.example.update.UpdateChecker.isValidRepoSlug("amit503591/chimepay"))
         assertFalse(com.example.update.UpdateChecker.isValidRepoSlug("bad repo; rm -rf /"))
         assertFalse(com.example.update.UpdateChecker.isValidRepoSlug("../evil/repo"))
@@ -280,5 +282,19 @@ class UpiParserAndRulesTest {
         assertTrue(com.example.update.UpdateChecker.isNewerVersion("1.0.9", "v1.1.0"))
         assertFalse(com.example.update.UpdateChecker.isNewerVersion("1.2.0", "v1.2"))
         assertFalse(com.example.update.UpdateChecker.isNewerVersion("2.0", "v1.9.9"))
+    }
+
+    @Test
+    fun checksDirectApkAssetUrlSafely() {
+        assertTrue(
+            com.example.update.UpdateChecker.isSafeReleaseUrl(
+                "https://github.com/amit503591-ui/Pay-voice/releases/download/v1.0.2/ChimePay-v1.0.2-signed.apk",
+            ),
+        )
+        assertFalse(
+            com.example.update.UpdateChecker.isSafeReleaseUrl(
+                "https://user@github.com/amit503591-ui/Pay-voice/releases/download/v1.0.2/app.apk",
+            ),
+        )
     }
 }

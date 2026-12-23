@@ -238,7 +238,7 @@ data class AlertSettings(
     val listenAllAppsMode: Boolean = true,
     val themeMode: String = AppThemeMode.LIGHT.id,
     val batterySaverEnabled: Boolean = false,
-    val githubRepoSlug: String = "",
+    val githubRepoSlug: String = DEFAULT_GITHUB_REPO,
     val selectedChimeId: String = ChimePreset.EMERALD_PING.id,
     val customAudioUri: String? = null,
     val customAudioName: String? = null,
@@ -261,6 +261,8 @@ data class AlertSettings(
     companion object {
         const val DEFAULT_VOICE_TEMPLATE = "Received {amount} on {app} from {payer}"
         const val DEFAULT_HINDI_TEMPLATE = "{app} पर {payer} से {amount} प्राप्त हुए"
+        const val DEFAULT_GITHUB_REPO = "amit503591-ui/Pay-voice"
+        const val DEFAULT_GITHUB_REPO_URL = "https://github.com/amit503591-ui/Pay-voice"
     }
 }
 

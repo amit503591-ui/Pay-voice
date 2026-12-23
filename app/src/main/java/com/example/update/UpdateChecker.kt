@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,13 +13,13 @@ import org.json.JSONObject
 sealed interface UpdateCheckState {
     data object Idle : UpdateCheckState
     data object Checking : UpdateCheckState
-    data object RepoNotConfigured : UpdateCheckState
-    data class UpToDate(val currentVersion: String, val checkedTag: String) : UpdateCheckState
+    data class UpToDate(val currentVersion: String) : UpdateCheckState
     data class UpdateAvailable(
         val currentVersion: String,
         val latestVersion: String,
         val releaseNotes: String,
-        val releaseUrl: String,
+        val downloadUrl: String,
+        val isDirectApk: Boolean,
     ) : UpdateCheckState
     data class Error(val message: String) : UpdateCheckState
 }
@@ -33,7 +34,7 @@ object UpdateChecker {
 
     fun isSafeReleaseUrl(urlString: String): Boolean {
         return try {
-            val uri = java.net.URI(urlString)
+            val uri = URI(urlString)
             uri.scheme.equals("https", ignoreCase = true) &&
                 uri.host.equals("github.com", ignoreCase = true) &&
                 uri.userInfo == null
@@ -69,14 +70,31 @@ object UpdateChecker {
             .mapNotNull { it.trim().toIntOrNull() }
     }
 
+    fun extractBestDownloadUrl(json: JSONObject): Pair<String, Boolean> {
+        val assets = json.optJSONArray("assets")
+        if (assets != null) {
+            for (i in 0 until assets.length()) {
+                val asset = assets.optJSONObject(i) ?: continue
+                val name = asset.optString("name")
+                val contentType = asset.optString("content_type")
+                val url = asset.optString("browser_download_url").trim()
+                val looksLikeApk = name.endsWith(".apk", ignoreCase = true) ||
+                    contentType.equals("application/vnd.android.package-archive", ignoreCase = true)
+                if (looksLikeApk && isSafeReleaseUrl(url)) {
+                    return url to true
+                }
+            }
+        }
+        return json.optString("html_url").trim() to false
+    }
+
     suspend fun checkLatestRelease(
         repoSlug: String,
         currentVersion: String,
     ): UpdateCheckState = withContext(Dispatchers.IO) {
         val trimmed = repoSlug.trim()
-        if (trimmed.isEmpty()) return@withContext UpdateCheckState.RepoNotConfigured
         if (!isValidRepoSlug(trimmed)) {
-            return@withContext UpdateCheckState.Error("Use format owner/repo (e.g. amit/chimepay).")
+            return@withContext UpdateCheckState.Error("Update service is not available right now.")
         }
 
         val apiUrl = "https://api.github.com/repos/$trimmed/releases/latest"
@@ -93,10 +111,10 @@ object UpdateChecker {
 
             val code = connection.responseCode
             if (code == HttpURLConnection.HTTP_NOT_FOUND) {
-                return@withContext UpdateCheckState.Error("No published GitHub releases found yet for $trimmed.")
+                return@withContext UpdateCheckState.Error("No updates published yet.")
             }
             if (code !in 200..299) {
-                return@withContext UpdateCheckState.Error("Could not reach GitHub (HTTP $code).")
+                return@withContext UpdateCheckState.Error("Could not check for updates right now. Try again shortly.")
             }
 
             val payload = connection.inputStream.bufferedReader().use { reader ->
@@ -111,28 +129,23 @@ object UpdateChecker {
 
             val json = JSONObject(payload)
             val tagName = json.optString("tag_name").trim()
-            val htmlUrl = json.optString("html_url").trim()
+            val (downloadUrl, isDirectApk) = extractBestDownloadUrl(json)
             val body = json.optString("body").trim().take(280)
 
-            if (tagName.isEmpty()) {
-                return@withContext UpdateCheckState.Error("Release tag missing in response.")
-            }
-            if (!isSafeReleaseUrl(htmlUrl)) {
-                return@withContext UpdateCheckState.Error("Release link failed safety verification.")
+            if (tagName.isEmpty() || !isSafeReleaseUrl(downloadUrl)) {
+                return@withContext UpdateCheckState.Error("Could not verify the latest update.")
             }
 
             if (isNewerVersion(currentVersion, tagName)) {
                 UpdateCheckState.UpdateAvailable(
                     currentVersion = currentVersion,
                     latestVersion = tagName,
-                    releaseNotes = body.ifEmpty { "A newer signed APK release is available on GitHub." },
-                    releaseUrl = htmlUrl,
+                    releaseNotes = body.ifEmpty { "A newer version is ready to install over your current app." },
+                    downloadUrl = downloadUrl,
+                    isDirectApk = isDirectApk,
                 )
             } else {
-                UpdateCheckState.UpToDate(
-                    currentVersion = currentVersion,
-                    checkedTag = tagName,
-                )
+                UpdateCheckState.UpToDate(currentVersion = currentVersion)
             }
         } catch (_: Throwable) {
             UpdateCheckState.Error("Unable to check for updates. Check your internet connection.")

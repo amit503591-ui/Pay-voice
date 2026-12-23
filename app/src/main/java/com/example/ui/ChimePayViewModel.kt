@@ -197,11 +197,11 @@ class ChimePayViewModel(
         }
     }
 
-    fun checkForUpdates(repoSlug: String) {
+    fun checkForUpdates() {
         viewModelScope.launch {
             _updateState.value = UpdateCheckState.Checking
             val result = UpdateChecker.checkLatestRelease(
-                repoSlug = repoSlug,
+                repoSlug = AlertSettings.DEFAULT_GITHUB_REPO,
                 currentVersion = BuildConfig.VERSION_NAME,
             )
             _updateState.value = result

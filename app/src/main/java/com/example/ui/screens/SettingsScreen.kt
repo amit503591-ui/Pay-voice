@@ -20,10 +20,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SettingsSuggest
@@ -37,7 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -58,6 +60,8 @@ import com.example.data.model.AlertSettings
 import com.example.data.model.AppThemeMode
 import com.example.service.BatteryHelper
 import com.example.service.BatteryStatusInfo
+import com.example.ui.components.LegalDocumentSheet
+import com.example.ui.components.LegalDocumentType
 import com.example.update.UpdateCheckState
 import com.example.update.UpdateChecker
 
@@ -69,12 +73,11 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onBatterySaverChange: (Boolean) -> Unit,
-    onSaveGithubRepo: (String) -> Unit,
-    onCheckForUpdates: (String) -> Unit,
+    onCheckForUpdates: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var repoDraft by remember(settings.githubRepoSlug) { mutableStateOf(settings.githubRepoSlug) }
+    var activeLegalDoc by remember { mutableStateOf<LegalDocumentType?>(null) }
 
     LazyColumn(
         modifier = modifier
@@ -302,7 +305,7 @@ fun SettingsScreen(
             }
         }
 
-        // Check for Updates (GitHub Releases)
+        // Check for Updates (clean button only — no repository link shown to user)
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -321,7 +324,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "Check for Updates", style = MaterialTheme.typography.titleMedium)
+                            Text(text = "App Updates", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = "Installed: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
                                 style = MaterialTheme.typography.bodySmall,
@@ -330,24 +333,8 @@ fun SettingsScreen(
                         }
                     }
 
-                    OutlinedTextField(
-                        value = repoDraft,
-                        onValueChange = { repoDraft = it.take(80) },
-                        label = { Text("GitHub repo (owner/repo)") },
-                        placeholder = { Text("e.g. yourname/chimepay") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("update_repo_input"),
-                    )
-
                     Button(
-                        onClick = {
-                            val trimmed = repoDraft.trim()
-                            onSaveGithubRepo(trimmed)
-                            onCheckForUpdates(trimmed)
-                        },
+                        onClick = onCheckForUpdates,
                         enabled = updateState !is UpdateCheckState.Checking,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -362,7 +349,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Checking GitHub...")
+                            Text("Checking for updates...")
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
@@ -377,18 +364,11 @@ fun SettingsScreen(
                     when (updateState) {
                         UpdateCheckState.Idle -> Unit
                         UpdateCheckState.Checking -> Unit
-                        UpdateCheckState.RepoNotConfigured -> {
-                            UpdateStatusBanner(
-                                isError = false,
-                                text = "Enter your GitHub repository slug (owner/repo) above to check published APK releases.",
-                            )
-                        }
-
                         is UpdateCheckState.UpToDate -> {
                             UpdateStatusBanner(
                                 isError = false,
                                 isSuccess = true,
-                                text = "You're up to date! Installed v${updateState.currentVersion} matches latest release (${updateState.checkedTag}).",
+                                text = "You're on the latest version (v${updateState.currentVersion}).",
                             )
                         }
 
@@ -413,23 +393,30 @@ fun SettingsScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
                                     )
+                                    Text(
+                                        text = "Installs right over your existing app while keeping your payment history and alert settings.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                    )
                                     OutlinedButton(
                                         onClick = {
-                                            UpdateChecker.openReleaseInBrowser(context, updateState.releaseUrl)
+                                            UpdateChecker.openReleaseInBrowser(context, updateState.downloadUrl)
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
-                                            .testTag("open_release_browser_button"),
+                                            .testTag("download_update_button"),
                                         shape = RoundedCornerShape(12.dp),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.OpenInBrowser,
+                                            imageVector = Icons.Rounded.Download,
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Open Release on GitHub")
+                                        Text(
+                                            if (updateState.isDirectApk) "Download Update APK" else "Download Update",
+                                        )
                                     }
                                 }
                             }
@@ -442,6 +429,41 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // Legal & Policies (Privacy Policy & Terms of Service)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                    Text(
+                        text = "Legal & Policies",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    LegalRow(
+                        title = "Privacy Policy",
+                        subtitle = "How your notifications stay private on-device",
+                        icon = Icons.Rounded.PrivacyTip,
+                        onClick = { activeLegalDoc = LegalDocumentType.PRIVACY_POLICY },
+                        testTag = "privacy_policy_button",
+                    )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    LegalRow(
+                        title = "Terms of Service",
+                        subtitle = "Usage terms, verification & disclaimers",
+                        icon = Icons.Rounded.Description,
+                        onClick = { activeLegalDoc = LegalDocumentType.TERMS_OF_SERVICE },
+                        testTag = "terms_of_service_button",
+                    )
                 }
             }
         }
@@ -477,6 +499,53 @@ fun SettingsScreen(
         }
 
         item { Spacer(modifier = Modifier.height(12.dp)) }
+    }
+
+    activeLegalDoc?.let { docType ->
+        LegalDocumentSheet(
+            documentType = docType,
+            onDismiss = { activeLegalDoc = null },
+        )
+    }
+}
+
+@Composable
+private fun LegalRow(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

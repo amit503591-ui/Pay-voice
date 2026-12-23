@@ -102,26 +102,14 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Make Gradle wrapper executable
-        run: chmod +x ./gradlew
-
-      - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
-
-      - name: Build signed release APK
-        run: ./gradlew :app:assembleRelease --stacktrace
-
-      - name: Verify APK signature & prepare release assets
-        id: pkg
+      - name: Compute release version for in-place upgrades
+        id: ver
         env:
           INPUT_RELEASE_VERSION: ${{ github.event.inputs.release_version }}
           REF_NAME: ${{ github.ref_name }}
           RUN_NUMBER: ${{ github.run_number }}
           REF_FULL: ${{ github.ref }}
         run: |
-          RAW_APK="app/build/outputs/apk/release/app-release.apk"
-          test -f "$RAW_APK"
-
           if [ -n "$INPUT_RELEASE_VERSION" ]; then
             if ! [[ "$INPUT_RELEASE_VERSION" =~ ^v?[0-9A-Za-z._-]+$ ]]; then
               echo "Invalid release_version format. Use only letters, digits, dots, underscores, or hyphens." >&2
@@ -133,7 +121,29 @@ jobs:
           else
             TAG_NAME="v1.0.${RUN_NUMBER}"
           fi
+          CLEAN_VER="${TAG_NAME#v}"
+          VERSION_CODE=$((RUN_NUMBER + 1))
+          echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=$CLEAN_VER" >> "$GITHUB_ENV"
+          echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$CLEAN_VER" >> "$GITHUB_OUTPUT"
 
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Build signed release APK
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Verify APK signature & prepare release assets
+        id: pkg
+        run: |
+          RAW_APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$RAW_APK"
+          TAG_NAME="${{ steps.ver.outputs.tag }}"
           OUT_APK="ChimePay-${TAG_NAME}-signed.apk"
           cp "$RAW_APK" "$OUT_APK"
 
@@ -170,6 +180,7 @@ jobs:
           body: |
             ### ChimePay Signed Android APK (`${{ steps.pkg.outputs.tag }}`)
 
+            - **Version:** `${{ steps.ver.outputs.version_name }}` (`versionCode ${{ steps.ver.outputs.version_code }}`)
             - **Toolchain:** JDK 21 LTS, Node.js 22 LTS, Gradle 9.9.4
             - **Signing mode:** `${{ steps.signing.outputs.mode }}` (RSA-2048, alias `upload`)
             - **SHA-256:** `${{ steps.pkg.outputs.sha256 }}`
@@ -177,7 +188,7 @@ jobs:
             - **Languages:** All 22 Eighth Schedule languages of India + English (Female / Male / Auto voice).
             - **Privacy & Security:** `allowBackup="false"`, `usesCleartextTraffic="false"`, private lock-screen alerts, scoped `content://` audio URIs only.
 
-            ${{ steps.signing.outputs.mode == 'ephemeral' && '> **Note:** This build was signed with an ephemeral CI key because no repository signing secrets were configured. Add `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` secrets to keep a stable signing certificate across future updates.' || '' }}
+            ${{ steps.signing.outputs.mode == 'ephemeral' && '> **Note:** This build was signed with an ephemeral CI key because no repository signing secrets were configured. To allow future updates to install directly over this APK without uninstalling, add `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` secrets once (run `scripts/generate-signing-key.sh`).' || '' }}
 
       - name: Remove temporary signing files
         if: always()

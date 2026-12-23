@@ -58,7 +58,8 @@ class AlertPreferencesRepository(private val context: Context) {
             listenAllAppsMode = prefs[Keys.LISTEN_ALL_APPS] ?: true,
             themeMode = prefs[Keys.THEME_MODE] ?: AppThemeMode.LIGHT.id,
             batterySaverEnabled = prefs[Keys.BATTERY_SAVER] ?: false,
-            githubRepoSlug = prefs[Keys.GITHUB_REPO_SLUG] ?: "",
+            githubRepoSlug = prefs[Keys.GITHUB_REPO_SLUG]?.ifBlank { AlertSettings.DEFAULT_GITHUB_REPO }
+                ?: AlertSettings.DEFAULT_GITHUB_REPO,
             selectedChimeId = prefs[Keys.SELECTED_CHIME_ID] ?: ChimePreset.EMERALD_PING.id,
             customAudioUri = prefs[Keys.CUSTOM_AUDIO_URI],
             customAudioName = prefs[Keys.CUSTOM_AUDIO_NAME],

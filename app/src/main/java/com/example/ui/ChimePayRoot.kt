@@ -165,7 +165,6 @@ fun ChimePayRoot(viewModel: ChimePayViewModel) {
                             onBack = viewModel::closeSettings,
                             onThemeModeChange = viewModel::setThemeMode,
                             onBatterySaverChange = viewModel::setBatterySaverEnabled,
-                            onSaveGithubRepo = viewModel::saveGithubRepoSlug,
                             onCheckForUpdates = viewModel::checkForUpdates,
                             modifier = contentModifier,
                         )
